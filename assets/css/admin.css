@@ -9,12 +9,7 @@
 }
 
 
-.gfcws_stateload .stateselection {
-    background-image: url('../images/ajax_loader.gif');
-    background-repeat: no-repeat;
-    background-position: left center;
-    background-position-x: 15px;
-}
+
 
 .gfield_error select {
     border: 1px solid #c02b0a;
@@ -31,4 +26,19 @@ div[name="country_state_fliter"] select,
 
 .gfcws-force-hide {
     display: none !important;
+}
+
+/* Keep the frontend state control free of the legacy left-side loader image. */
+.gfcws_stateload select {
+    direction: ltr;
+    background-image: none !important;
+    background-position: right center !important;
+}
+
+.gfcws_stateload .select2-container {
+    direction: ltr;
+}
+.gfcws_stateload .select2-container .select2-selection__arrow {
+    left: auto !important;
+    right: 1px !important;
 }

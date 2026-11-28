@@ -101,8 +101,21 @@ class GF_ADMIN_FIELDS_MODULE extends GF_Field {
         $country = '';
         $states = '';
         if ( is_array( $value ) ) {
-            $country = esc_attr( RGForms::get( $this->id . '.1', $value ) );
-            $states = esc_attr( RGForms::get( $this->id . '.2', $value ) );
+            $country_raw = rgar( $value, $this->id . '.1' );
+            $states_raw = rgar( $value, $this->id . '.2' );
+            
+            // Convert to string if array
+            if ( is_array( $country_raw ) ) {
+                $country = esc_attr( implode( ', ', $country_raw ) );
+            } else {
+                $country = esc_attr( $country_raw );
+            }
+            
+            if ( is_array( $states_raw ) ) {
+                $states = esc_attr( implode( ', ', $states_raw ) );
+            } else {
+                $states = esc_attr( $states_raw );
+            }
         }
         $country_input = GFFormsModel::get_input( $this, $this->id . '.1' );
         $states_input = GFFormsModel::get_input( $this, $this->id . '.2' );
@@ -119,55 +132,109 @@ class GF_ADMIN_FIELDS_MODULE extends GF_Field {
         $is_sub_label_above        = $field_sub_label_placement == 'above' || ( empty( $field_sub_label_placement ) && $form_sub_label_placement == 'above' );
         // Load country/state data
         $csvFile = file(plugin_dir_path( __DIR__ ) . 'assets/data/states.csv');
-        $datas = [];
+        $rows = [];
         foreach ($csvFile as $line) {
-            $datas[] = str_getcsv($line);
+            $row = str_getcsv($line);
+            // Skip header line if present
+            if (isset($row[0]) && strtolower($row[0]) === 'statename') {
+                continue;
+            }
+            $rows[] = $row;
         }
-        $newcountry = array();
-        foreach ($datas as $values) {
-            $state = $values[0];
-            $key = $values[3];
-            $newcountry[$key][] = $state;
+
+        // Build country map keyed by 3-letter country code
+        $countryMap = array();
+        foreach ($rows as $values) {
+            $stateName = isset($values[0]) ? trim($values[0]) : '';
+            $stateAbbr = isset($values[1]) ? trim($values[1]) : '';
+            $countryCode2 = isset($values[2]) ? trim($values[2]) : '';
+            $countryName = isset($values[3]) ? trim($values[3]) : '';
+            $countryCode3 = isset($values[4]) ? trim($values[4]) : '';
+            if ($countryCode3 === '' && $countryName === '' && $countryCode2 === '') {
+                continue;
+            }
+            if (!isset($countryMap[$countryCode3])) {
+                $countryMap[$countryCode3] = array(
+                    'name' => $countryName,
+                    'code2' => $countryCode2,
+                    'states' => array()
+                );
+            }
+            if ($stateName !== '' || $stateAbbr !== '') {
+                $countryMap[$countryCode3]['states'][] = array($stateAbbr, $stateName);
+            }
         }
-        array_shift($newcountry); // Remove header
-        ksort($newcountry);
+        // Sort countries alphabetically by name
+        uasort($countryMap, function($a, $b) {
+            return strcasecmp($a['name'], $b['name']);
+        });
         $country_option = "";
         $states_option = "";
         $defaultValue = !empty($country) ? $country : (isset($field->defaultValue) ? $field->defaultValue : '');
-        $defaultstate = !empty($states) ? $states : (isset($field->field_state_value) ? $field->field_state_value : '');
+        // Store original states value before it gets overwritten
+        $original_states_value = !empty($states) ? $states : (isset($field->field_state_value) ? $field->field_state_value : '');
+        $defaultstate = $original_states_value;
         // Build country and state dropdown options
         $boolean_defaultValue = false;
-        foreach($newcountry as $countryname => $countrystate){
-            if($countryname == $defaultValue){
+        $resolvedDefaultCountry = '';
+        
+        // Resolve default country (accept 3-letter code, 2-letter code, or full name)
+        foreach ($countryMap as $code3 => $info) {
+            if (
+                strcasecmp($code3, $defaultValue) === 0 ||
+                strcasecmp($info['code2'], $defaultValue) === 0 ||
+                strcasecmp($info['name'], $defaultValue) === 0
+            ) {
+                $resolvedDefaultCountry = $code3;
                 $boolean_defaultValue = true;
                 break;
             }
         }
+        
         if($boolean_defaultValue){
-            foreach($newcountry as $countryname => $countrystate){
-                if ($countryname == $defaultValue) {
-                    $country_option .= "<option value='" . esc_attr($countryname) . "' selected>" . esc_html($countryname) . "</option>";
-                    foreach($countrystate as $val_states){
-                        if($val_states == $defaultstate){
-                            $states_option .= "<option value='" . esc_attr($val_states) . "' selected>" . esc_html($val_states) . "</option>";
+            foreach($countryMap as $code3 => $info){
+                if ($code3 == $resolvedDefaultCountry) {
+                    $country_option .= "<option value='" . esc_attr($code3) . "' selected>" . esc_html($info['name']) . "</option>";
+                    $states = $info['states'];
+                    // Sort states alphabetically by name
+                    usort($states, function($a, $b) {
+                        return strcasecmp($a[1], $b[1]); // Compare by state name (index 1)
+                    });
+                    foreach($states as $state){
+                        $abbr = $state[0];
+                        $name = $state[1];
+                        $value = $abbr !== '' ? $abbr : $name;
+                        $label = $name;
+                        if($value == $defaultstate){
+                            $states_option .= "<option value='" . esc_attr($value) . "' selected>" . esc_html($label) . "</option>";
                         } else {
-                            $states_option .= "<option value='" . esc_attr($val_states) . "'>" . esc_html($val_states) . "</option>";
+                            $states_option .= "<option value='" . esc_attr($value) . "'>" . esc_html($label) . "</option>";
                         }
                     }
                     continue;
                 }
-                $country_option .= "<option value='" . esc_attr($countryname) . "'>" . esc_html($countryname) . "</option>";
+                $country_option .= "<option value='" . esc_attr($code3) . "'>" . esc_html($info['name']) . "</option>";
             }
         } else {
-            foreach($newcountry as $countryname => $countrystate){
-                $country_option .= "<option value='" . esc_attr($countryname) . "'>" . esc_html($countryname) . "</option>";
-                foreach($countrystate as $val_states){
-                    $states_option .= "<option value='" . esc_attr($val_states) . "'>" . esc_html($val_states) . "</option>";
+            foreach($countryMap as $code3 => $info){
+                $country_option .= "<option value='" . esc_attr($code3) . "'>" . esc_html($info['name']) . "</option>";
+                $states = $info['states'];
+                // Sort states alphabetically by name
+                usort($states, function($a, $b) {
+                    return strcasecmp($a[1], $b[1]); // Compare by state name (index 1)
+                });
+                foreach($states as $state){
+                    $abbr = $state[0];
+                    $name = $state[1];
+                    $value = $abbr !== '' ? $abbr : $name;
+                    $label = $name;
+                    $states_option .= "<option value='" . esc_attr($value) . "'>" . esc_html($label) . "</option>";
                 }
             }
         }
         $country_field = self::gfcws_get_country_field( $country_input, $id, $field_id, $country, $disabled_select, $country_option, $logic_event, $tabindex, $required_attribute);
-        $states_field = self::gfcws_get_states_field( $states_input, $id, $form_id, $field_id, $states, $disabled_select, $states_option, $logic_event, $tabindex, $required_attribute);
+        // Use original states value, not the overwritten array
+        $states_field = self::gfcws_get_states_field( $states_input, $id, $form_id, $field_id, $original_states_value, $disabled_select, $states_option, $logic_event, $tabindex, $required_attribute);
         // Country field.
         if ( $is_admin || ! $hide_country ) {
             $style    = $hide_country ? "style='display:none;'" : '';
@@ -188,7 +255,7 @@ class GF_ADMIN_FIELDS_MODULE extends GF_Field {
                 $stateinput = "<span class='ginput_right{$class_suffix} gfcws_stateload address_state ginput_address_state gf_right_half gform-grid-col' id='{$field_id}_2_container' {$style}>{$states_field}<label for='{$field_id}_2' id='{$field_id}_2_label' {$sub_label_class_attribute}>{$states_sub_label}</label></span>";
             }
         } else {
-            $stateinput = sprintf( "<input type='hidden' class='gform_hidden' name='input_%d.2' id='%s_2' value='%s'/>", $id, $field_id, esc_attr($defaultValue) );
+            $stateinput = sprintf( "<input type='hidden' class='gform_hidden' name='input_%d.2' id='%s_2' value='%s'/>", $id, $field_id, esc_attr($original_states_value) );
         }
         $input = $countryinput . $stateinput;
         $show = "<div class='ginput_complex{$class_suffix} ginput_container {$css_class}' name='country_state_fliter' id='$field_id'>{$input}<div class='gf_clear gf_clear_complex'></div></div>";
@@ -230,8 +297,10 @@ class GF_ADMIN_FIELDS_MODULE extends GF_Field {
         }
         $options_states .= $states_option;
         // Render both select and text input, hide text input by default
-        $markup = "<select class='{$autocomplete_states}' data-custom-input='{$customInput}' name='input_{$id}.2' id='{$field_id}_2' {$logic_event} {$disabled_select} {$tabindex} {$required_attribute}>{$options_states}</select>";
-        $markup .= "<input type='text' class='gfcws_state_text_input' name='input_{$id}.2' id='{$field_id}_2_text' placeholder='Enter State/Region' value='" . esc_attr($states) . "' />";
+        // Convert states to string if it's an array
+        $states_value = is_array( $states ) ? implode( ', ', $states ) : $states;
+        $markup = "<select class='{$autocomplete_states}' data-custom-input='{$customInput}' data-default-state='" . esc_attr( $states_value ) . "' name='input_{$id}.2' id='{$field_id}_2' {$logic_event} {$disabled_select} {$tabindex} {$required_attribute}>{$options_states}</select>";
+        $markup .= "<input type='text' class='gfcws_state_text_input' name='input_{$id}.2' id='{$field_id}_2_text' placeholder='Enter State/Region' value='" . esc_attr($states_value) . "' />";
         return $markup;
     }
 
@@ -240,8 +309,21 @@ class GF_ADMIN_FIELDS_MODULE extends GF_Field {
      */
     public function get_value_entry_detail( $value, $currency = '', $use_text = false, $format = 'html', $media = 'screen' ) {
         if ( is_array( $value ) ) {
-            $country_entry  = trim( rgget( $this->id . '.1', $value ) );
-            $states_entry  = trim( rgget( $this->id . '.2', $value ) );
+            $country_entry_raw = rgget( $this->id . '.1', $value );
+            $states_entry_raw = rgget( $this->id . '.2', $value );
+            
+            // Convert arrays to strings
+            if ( is_array( $country_entry_raw ) ) {
+                $country_entry = trim( implode( ', ', $country_entry_raw ) );
+            } else {
+                $country_entry = trim( $country_entry_raw );
+            }
+            
+            if ( is_array( $states_entry_raw ) ) {
+                $states_entry = trim( implode( ', ', $states_entry_raw ) );
+            } else {
+                $states_entry = trim( $states_entry_raw );
+            }
 
             $line_break = $format == 'html' ? '<br />' : "\n";
 

@@ -50,16 +50,6 @@
                         array( 'field_types' => array( 'countrywisestate' ) ),
                     )
                 ),
-                array(
-                    'handle'   => 'gfcws_addon_admin_js',
-                    'src'      => $this->get_base_url() . '/assets/js/admin.js',
-                    'version'  => $this->_version,
-                    'deps'     => array( 'jquery' ),
-                    'callback' => array( $this, 'localize_scripts' ),
-                    'enqueue'  => array(
-                        array( 'field_types' => array( 'countrywisestate' ) ),
-                    )
-                )
             );
             return array_merge( parent::scripts(), $scripts );
         }
@@ -187,9 +177,10 @@
 
                 jQuery(document).bind("gform_load_field_settings", function(event, field, form){
                   
-                    var fieldid = field["id"], formid = form['id'];
+                    var fieldid = field && field.id, formid = form && form.id;
+                    if (!fieldid || !formid || !field || !Array.isArray(field.inputs)) { return; }
                     var ojfield = GetFieldById(fieldid);
-                    
+                    if (!ojfield || ojfield.type !== "countrywisestate") { jQuery('.countrywisestate_setting').hide(); return; }
                     if(ojfield.type == "countrywisestate"){
 
                         jQuery(".prepopulate_field_setting.field_setting label").contents().first()[0].textContent = 'Allow Field To Be Populated Dynamically ';
@@ -237,19 +228,24 @@
                         function gfcws_processData_country(allText,defaultValueText) {
                             var allTextLines = allText.split(/\r\n|\n/);
                             var headers = allTextLines[0].split(',');
-                            var lines = [];
-                            var defaultValue = "";
-                            defaultValue += '<option value="">Choose a default value</option>';
-                            for (var i=1; i<allTextLines.length; i++) {
+                            var countries = {};
+                            var defaultValue = '<option value="">Choose a default value</option>';
+                            for (var i = 1; i < allTextLines.length; i++) {
                                 var data = allTextLines[i].split(',');
-                                if (data.length == headers.length) {         
-                                    if(defaultValueText == data[3]){
-                                        defaultValue += '<option selected value="'+data[3]+'">'+data[3]+'</option>';
-                                    }else{
-                                        defaultValue += '<option value="'+data[3]+'">'+data[3]+'</option>';
-                                    }                                   
-                                }
+                                if (data.length !== headers.length) { continue; }
+                                var countryCode = (data[2] || '').trim();
+                                var countryName = (data[3] || '').trim();
+                                if (!countryCode || !countryName || countries[countryCode]) { continue; }
+                                countries[countryCode] = countryName;
                             }
+                            Object.keys(countries).sort(function(a, b) {
+                                return countries[a].localeCompare(countries[b]);
+                            }).forEach(function(countryCode) {
+                                var countryName = countries[countryCode];
+                                var selected = (String(defaultValueText).toLowerCase() === countryCode.toLowerCase() || String(defaultValueText).toLowerCase() === countryName.toLowerCase()) ? ' selected="selected"' : '';
+                                defaultValue += '<option value="' + countryCode + '"' + selected + '>' + countryName + '</option>';
+                            });
+                            return defaultValue;
                         }
 
                         function gfcws_load_default_unique_group_value(){
@@ -325,7 +321,7 @@
             <script type="text/javascript">
                 var ajax_object = {
                     ajaxurl: "<?php echo admin_url('admin-ajax.php'); ?>",
-                    GF_CWS_ASSETS: "<?php echo plugin_dir_url(__FILE__); ?>assets/"
+                    GF_CWS_ASSETS: "<?php echo esc_url( GF_CWS_PLUGIN_URL . 'assets/' ); ?>"
                 };
             </script>
             <?php

@@ -1,14 +1,14 @@
 === Country and State Selection Addon for Gravity Forms ===
 Contributors: coder426
-Description: Country and State Selection Addon for Gravity Forms
+Donate link: https://hirewebxperts.com/
 Tags: Gravity Forms, country dropdown, state dropdown, address fields, form builder, location, Australia, dynamic fields, conditional logic
-Requires at least: 6.9.4
-Tested up to: 7.0
+Requires at least: 4.9.10
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.2
+Stable tag: 1.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
-GF tested up to: 2.10.2
+GF tested up to: 2.8.18
 
 == Description ==
 
@@ -28,9 +28,20 @@ https://www.youtube.com/watch?v=WtctxrU4zr4
 * Includes all countries and their states/provinces, including Australia
 * Optimized for performance and security
 
+== Commercial Support ==
+
+Need assistance with installation, configuration, customization, or troubleshooting?
+
+We offer commercial support for this plugin. If you need professional help or have a specific customization request, please visit:
+
+https://plugins.hirewebxperts.com/support/
+
+For community support, please use the WordPress.org support forum.  
+
+
 == Installation ==
 
-1. Download gforms-addon-for-country-and-state-selection.1.2.zip
+1. Download gforms-addon-for-country-and-state-selection.1.3.zip
 2. Unzip
 3. Upload the gforms-addon-for-country-and-state-selection directory to your /wp-content/plugins directory
 4. Go to the Plugins menu page and activate the plugin
@@ -46,6 +57,15 @@ https://www.youtube.com/watch?v=WtctxrU4zr4
 7. Fields display on Frontend
 
 == Changelog ==
+
+= 1.3 - 2026-11-28 =
+* Enhanced CSV data parsing for improved country and state selection
+* Added Select2 integration with code-only display in selection preview
+* Improved country field to show all countries from CSV data
+* Updated state field to use proper 2-letter codes as values
+* Fixed country dropdown to display all countries instead of just US states
+* Optimized AJAX handling for better performance
+* Enhanced option formatting to show full names in dropdown, codes in values
 
 = 1.2 - 2025-07-15 =
 * Added Australia and its states to the country/state dropdown

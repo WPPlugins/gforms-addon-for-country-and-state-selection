@@ -3,7 +3,7 @@
  * Plugin Name:      Country and State Selection Addon for Gravity Forms
  * Plugin URI:       https://plugins.hirewebxperts.com/
  * Description:      Country and State Selection Addon for Gravity Forms is used to add country and state dropdown fields depending on your needs. By default, all the countries of the world appear on the country select dropdown on the form and once you select any specific country, its respective states appear in the state select dropdown. All the countries and states are already available in the addon by default. 
- * Version:          1.2
+ * Version:          1.3
  * Author:           Coder426
  * Author URI:       https://hirewebxperts.com/
  * Text Domain:      gforms-addon-for-country-and-state-selection
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) { exit; }
 if (!function_exists('plugin_dir_url')) require_once(ABSPATH . 'wp-admin/includes/plugin.php');
 
 // Plugin constants
-$version = rand();
+$version = '1.3';
 $name    = 'gforms-addon-for-country-and-state-selection';
 
 define('GF_CWS_PLUGIN_URL', plugin_dir_url(__FILE__));
